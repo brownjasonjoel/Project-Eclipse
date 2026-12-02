@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 public class weaponManager : MonoBehaviour
 {
     private int activeWeapon; //1 is for the knife, 2 is for the pistol
+    public int ActiveWeapon => activeWeapon; //Read only for the HUD
    [SerializeField] private bool pistolUnlocked; //Starts false, flip to true when the pistol is found
     public GameObject knife;
     public knife theKnife; // Reference to the knife script
