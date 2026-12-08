@@ -9,11 +9,38 @@ public class PlayerMovement : MonoBehaviour
 
     [Header("Movement")]
     [SerializeField] private float walkSpeed = 5f;
+    [SerializeField] private float sprintSpeed = 8f;
+
+    [Header("Crouch")]
+    [SerializeField] private float standingHeight = 2f;
+    [SerializeField] private float crouchHeight = 1f;
+
+    [Header("Slide")]
+    [SerializeField] private float slideSpeed = 12f;
+    [SerializeField] private float slideDuration = 0.5f;
+
+    private bool isSprinting;
+    private bool isCrouching;
+    private bool isSliding;
+    private float slideTimer;
+    private Vector3 slideDirection;
+
+    private Vector3 cameraStandingPosition;
 
     private PlayerControls controls;
     private Vector2 moveInput;
     private Vector2 lookInput;
     private float cameraPitch;
+    private float verticalVelocity;
+
+    [SerializeField] private float gravity = -20f;
+    [SerializeField] private float jumpHeight = 1.5f;
+
+    private void Start()
+    {
+        cameraStandingPosition =
+            cameraRoot.localPosition;
+    }
 
     private void Awake()
     {
@@ -30,6 +57,29 @@ public class PlayerMovement : MonoBehaviour
 
         controls.Player.Look.canceled +=
             ctx => lookInput = Vector2.zero;
+
+        controls.Player.Jump.performed +=
+            ctx => Jump();
+
+        controls.Player.Sprint.performed +=
+             ctx => isSprinting = true;
+
+        controls.Player.Sprint.canceled +=
+            ctx => isSprinting = false;
+
+        controls.Player.Crouch.performed +=
+            ctx => {
+                if (isSprinting &&
+                    moveInput.y > 0.1f &&
+                    !isSliding)
+                {
+                    StartSlide();
+                }
+                else if (!isSliding)
+                {
+                    ToggleCrouch();
+                }
+            };
     }
 
     private void OnEnable()
@@ -46,13 +96,50 @@ public class PlayerMovement : MonoBehaviour
     {
         HandleLook();
 
-        Vector3 move =
-            transform.right * moveInput.x +
-            transform.forward * moveInput.y;
+        if (isSliding)
+        {
+            slideTimer -= Time.deltaTime;
+
+            controller.Move(
+                slideDirection *
+                slideSpeed *
+                Time.deltaTime);
+
+            if (slideTimer <= 0f)
+            {
+                isSliding = false;
+            }
+        }
+
+        if (!isSliding)
+        {
+            Vector3 move =
+                transform.right * moveInput.x +
+                transform.forward * moveInput.y;
+
+            float currentSpeed =
+                isSprinting ?
+                sprintSpeed :
+                walkSpeed;
+
+            controller.Move(
+                move *
+                currentSpeed *
+                Time.deltaTime);
+        }
+
+        if (controller.isGrounded &&
+            verticalVelocity < 0)
+        {
+            verticalVelocity = -2f;
+        }
+
+        verticalVelocity +=
+            gravity * Time.deltaTime;
 
         controller.Move(
-            move *
-            walkSpeed *
+            Vector3.up *
+            verticalVelocity *
             Time.deltaTime);
     }
 
@@ -76,5 +163,63 @@ public class PlayerMovement : MonoBehaviour
 
         transform.Rotate(
             Vector3.up * mouseX);
+    }
+
+    private void Jump()
+    {
+        if (!controller.isGrounded)
+            return;
+
+        verticalVelocity =
+            Mathf.Sqrt(
+                jumpHeight *
+                -2f *
+                gravity);
+    }
+
+    private void ToggleCrouch()
+    {
+        isCrouching = !isCrouching;
+
+        if (isCrouching)
+        {
+            controller.height = crouchHeight;
+            controller.center =
+                new Vector3(
+                    0,
+                    crouchHeight / 2f,
+                    0);
+
+            cameraRoot.localPosition =
+                new Vector3(
+                    cameraStandingPosition.x,
+                    cameraStandingPosition.y - 0.5f,
+                    cameraStandingPosition.z);
+        }
+        else
+        {
+            controller.height = standingHeight;
+            controller.center =
+                new Vector3(
+                    0,
+                    standingHeight / 2f,
+                    0);
+
+            cameraRoot.localPosition =
+                cameraStandingPosition;
+        }
+    }
+
+    private void StartSlide()
+    {
+        isSliding = true;
+        slideTimer = slideDuration;
+
+        slideDirection = transform.forward;
+
+        if (!isCrouching)
+        {
+            ToggleCrouch();
+        }
     }
 }
