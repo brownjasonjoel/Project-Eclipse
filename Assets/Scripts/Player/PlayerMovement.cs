@@ -33,6 +33,11 @@ public class PlayerMovement : MonoBehaviour
     private float cameraPitch;
     private float verticalVelocity;
 
+    [Header("Knockback")]
+    [SerializeField] private float knockbackDeceleration = 20f;
+
+    private Vector3 knockbackVelocity;
+
     [SerializeField] private float gravity = -20f;
     [SerializeField] private float jumpHeight = 1.5f;
 
@@ -141,6 +146,34 @@ public class PlayerMovement : MonoBehaviour
             Vector3.up *
             verticalVelocity *
             Time.deltaTime);
+
+        // Apply knockback independently of normal movement
+        if (knockbackVelocity.magnitude > 0.1f)
+        {
+            controller.Move(knockbackVelocity * Time.deltaTime);
+
+            // Gradually reduce knockback
+            knockbackVelocity = Vector3.MoveTowards(
+                knockbackVelocity,
+                Vector3.zero,
+                knockbackDeceleration * Time.deltaTime
+            );
+        }
+        else
+        {
+            knockbackVelocity = Vector3.zero;
+        }
+    }
+
+    public void ApplyKnockback(Vector3 direction, float force, float upwardForce)
+    {
+        direction.y = 0f;
+        direction.Normalize();
+
+        knockbackVelocity = direction * force;
+
+        // Add a small upward push
+        verticalVelocity = Mathf.Max(verticalVelocity, upwardForce);
     }
 
     private void HandleLook()

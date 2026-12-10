@@ -11,6 +11,8 @@ public class EnemyAI : MonoBehaviour
 
     public float health;
 
+    public bool isHunter;
+
     //Patrol
     public Vector3 walkpoint;
     bool walkPointSet;
@@ -20,6 +22,16 @@ public class EnemyAI : MonoBehaviour
     public float timeBetweenAttacks;
     bool alreadyAttacked;
     public GameObject projectile;
+
+    //Melee attack
+    public float meleeRange = 2f;
+    public int meleeDamage = 20;
+    public float meleeCooldown = 1f;
+
+    public float knockbackForce = 8f;
+    public float knockbackUpwardForce = 2f;
+
+    private float nextMeleeAttack;
 
     //State
     public float sightRange, attackRange;
@@ -33,14 +45,47 @@ public class EnemyAI : MonoBehaviour
 
     private void Update()
     {
-        //Check for sight and attack range
-        playerInSightRange = Physics.CheckSphere(transform.position, sightRange, WhatIsPlayer);
-        playerInAttackRange = Physics.CheckSphere(transform.position, attackRange, WhatIsPlayer);
+        // Hunter AI: Always track the player
+        if (isHunter)
+        {
+            float distanceToPlayer = Vector3.Distance(
+                transform.position,
+                player.position
+            );
 
+            if (distanceToPlayer <= meleeRange)
+            {
+                HunterAttack();
+            }
+            else
+            {
+                ChasePlayer();
+            }
 
-        if (!playerInSightRange && !playerInAttackRange) Patroling();
-        if (playerInSightRange && !playerInAttackRange) ChasePlayer();
-        if (playerInSightRange && playerInAttackRange) AttackPlayer();
+            return;
+        }
+
+        // Walker AI: Use normal sight and attack ranges
+        playerInSightRange = Physics.CheckSphere(
+            transform.position,
+            sightRange,
+            WhatIsPlayer
+        );
+
+        playerInAttackRange = Physics.CheckSphere(
+            transform.position,
+            attackRange,
+            WhatIsPlayer
+        );
+
+        if (!playerInSightRange && !playerInAttackRange)
+            Patroling();
+
+        if (playerInSightRange && !playerInAttackRange)
+            ChasePlayer();
+
+        if (playerInSightRange && playerInAttackRange)
+            AttackPlayer();
     }
 
     private void Patroling()
@@ -71,6 +116,7 @@ public class EnemyAI : MonoBehaviour
 
     private void ChasePlayer()
     {
+        agent.isStopped = false;
         agent.SetDestination(player.position);
     }
 
@@ -144,7 +190,58 @@ public class EnemyAI : MonoBehaviour
         Gizmos.DrawWireSphere(transform.position, sightRange);
     }
 
+    private void HunterAttack()
+    {
+        agent.isStopped = true;
 
+        // Face the player
+        Vector3 direction = player.position - transform.position;
+        direction.y = 0f;
+
+        if (direction != Vector3.zero)
+            transform.rotation = Quaternion.LookRotation(direction);
+
+        if (Time.time >= nextMeleeAttack)
+        {
+            Health playerHealth = player.GetComponentInParent<Health>();
+
+            if (playerHealth == null)
+                playerHealth = player.GetComponentInChildren<Health>();
+
+            if (playerHealth != null)
+            {
+                playerHealth.TakeDamage(meleeDamage);
+
+                // Find the PlayerMovement script
+                PlayerMovement playerMovement =
+                    player.GetComponentInParent<PlayerMovement>();
+
+                if (playerMovement == null)
+                    playerMovement =
+                        player.GetComponentInChildren<PlayerMovement>();
+
+                if (playerMovement != null)
+                {
+                    Vector3 knockbackDirection =
+                        player.position - transform.position;
+
+                    playerMovement.ApplyKnockback(
+                        knockbackDirection,
+                        knockbackForce,
+                        knockbackUpwardForce
+                    );
+
+                    Debug.Log("HUNTER KNOCKBACK SUCCESSFUL!");
+                }
+                else
+                {
+                    Debug.LogWarning("PlayerMovement component not found!");
+                }
+            }
+
+            nextMeleeAttack = Time.time + meleeCooldown;
+        }
+    }
 
 
 }
