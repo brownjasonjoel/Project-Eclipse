@@ -26,19 +26,28 @@ public class knife : MonoBehaviour
         if (Time.time >= nextAttackTime)
         {
             nextAttackTime = Time.time + attackCooldown;
-            if (Physics.Raycast(cameraTransform.position, cameraTransform.forward, out RaycastHit hitInfo, range))
+
+            if (Physics.Raycast(cameraTransform.position,
+                cameraTransform.forward,
+                out RaycastHit hitInfo, range))
             {
-                //Debug.Log("Hit: " + hitInfo.collider.gameObject.name);
-                Health targetHealth = hitInfo.collider.gameObject.GetComponent<Health>();
-                if (targetHealth != null)
+                Debug.Log("Hit: " + hitInfo.collider.gameObject.name);
+
+                // Check if the object belongs to an enemy
+                EnemyAI enemy = hitInfo.collider.GetComponentInParent<EnemyAI>();
+
+                if (enemy != null)
                 {
-                    targetHealth.TakeDamage(damage);
+                    enemy.TakeDamage(damage);
+                    Debug.Log("Enemy damaged! Remaining health: " + enemy.health);
                 }
             }
+
             if (thrustCoroutine != null)
             {
                 StopCoroutine(thrustCoroutine);
             }
+
             thrustCoroutine = StartCoroutine(Thrust());
         }
     }

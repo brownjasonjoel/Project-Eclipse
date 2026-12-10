@@ -37,10 +37,13 @@ public class pistol : MonoBehaviour
                 if (Physics.Raycast(cameraTransform.position, cameraTransform.forward, out RaycastHit hitInfo, range))
                 {
                     traceEnd = hitInfo.point;
-                    Health targetHealth = hitInfo.collider.gameObject.GetComponent<Health>();
-                    if (targetHealth != null)
+                    EnemyAI enemy = hitInfo.collider.GetComponentInParent<EnemyAI>();
+
+                    if (enemy != null)
                     {
-                        targetHealth.TakeDamage(damage);
+                        enemy.TakeDamage(damage);
+                        Debug.Log("Enemy hit! Remaining health: " + enemy.health);
+
                     }
                 }
                 lineRenderer.SetPosition(0, muzzleTransform.position);
